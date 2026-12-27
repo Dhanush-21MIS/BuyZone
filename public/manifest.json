@@ -1,0 +1,18 @@
+{
+  "name": "BuyZone — Secure Online Shopping",
+  "short_name": "BuyZone",
+  "description": "Fast, secure e-commerce web app & PWA with protected Razorpay payments under ₹500 and real-time transaction recovery.",
+  "start_url": "/",
+  "display": "standalone",
+  "background_color": "#131921",
+  "theme_color": "#131921",
+  "orientation": "portrait-primary",
+  "icons": [
+    {
+      "src": "/icon.svg",
+      "sizes": "any",
+      "type": "image/svg+xml",
+      "purpose": "any maskable"
+    }
+  ]
+}

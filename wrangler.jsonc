@@ -1,0 +1,28 @@
+{
+  "$schema": "node_modules/wrangler/config-schema.json",
+  "name": "buyzone",
+  "main": ".open-next/worker.js",
+  "compatibility_date": "2025-05-05",
+  "compatibility_flags": ["nodejs_compat", "global_fetch_strictly_public"],
+  "assets": {
+    "binding": "ASSETS",
+    "directory": ".open-next/assets"
+  },
+  "d1_databases": [
+    {
+      "binding": "DB",
+      "database_name": "buyzone-db",
+      "database_id": "f858c5c1-0863-416a-ab81-6108ec24b787"
+    }
+  ],
+  "observability": {
+    "enabled": true
+  },
+  "vars": {
+    "ENABLE_PAYMENT_SIMULATOR": "true",
+    "DISABLE_FILE_LOGS": "true",
+    "LOG_DIR": "./logs",
+    "LOG_MAX_FILE_MB": "5",
+    "LOG_RETENTION_DAYS": "30"
+  }
+}

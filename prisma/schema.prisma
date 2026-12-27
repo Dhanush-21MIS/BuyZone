@@ -1,0 +1,214 @@
+generator client {
+  provider = "prisma-client-js"
+}
+
+datasource db {
+  provider = "sqlite"
+  url      = env("DATABASE_URL")
+}
+
+enum Role {
+  CUSTOMER
+  ADMIN
+}
+
+enum OrderStatus {
+  CREATED
+  PENDING_PAYMENT
+  PAID
+  FAILED
+  CANCELLED
+  REFUND_PENDING
+  REFUNDED
+}
+
+enum PaymentStatus {
+  CREATED
+  PENDING
+  AUTHORIZED
+  CAPTURED
+  FAILED
+  AMOUNT_DEDUCTED_UNCONFIRMED
+  REFUND_PENDING
+  REFUNDED
+}
+
+enum LogSeverity {
+  INFO
+  WARN
+  ERROR
+  CRITICAL
+}
+
+enum LogCategory {
+  SYSTEM
+  AUTH
+  USER_ERROR
+  APP_CRASH
+  API_BUG
+  PAYMENT
+  PAYMENT_FAILURE
+  WEBHOOK
+  RECONCILIATION
+  SECURITY
+}
+
+model User {
+  id           String      @id @default(cuid())
+  name         String
+  email        String      @unique
+  passwordHash String
+  role         Role        @default(CUSTOMER)
+  createdAt    DateTime    @default(now())
+  updatedAt    DateTime    @updatedAt
+  cartItems    CartItem[]
+  orders       Order[]
+  logs         SystemLog[]
+}
+
+model Product {
+  id          String      @id @default(cuid())
+  slug        String      @unique
+  title       String
+  description String
+  category    String
+  pricePaise  Int
+  mrpPaise    Int
+  stock       Int         @default(25)
+  imageUrl    String
+  rating      Float       @default(4.5)
+  badge       String?
+  active      Boolean     @default(true)
+  createdAt   DateTime    @default(now())
+  updatedAt   DateTime    @updatedAt
+  cartItems   CartItem[]
+  orderItems  OrderItem[]
+}
+
+model CartItem {
+  id        String   @id @default(cuid())
+  userId    String
+  productId String
+  quantity  Int      @default(1)
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
+  user      User     @relation(fields: [userId], references: [id], onDelete: Cascade)
+  product   Product  @relation(fields: [productId], references: [id], onDelete: Cascade)
+
+  @@unique([userId, productId])
+}
+
+model Order {
+  id                   String                @id @default(cuid())
+  orderNumber          String                @unique
+  userId               String
+  status               OrderStatus           @default(CREATED)
+  subtotalPaise        Int
+  taxPaise             Int
+  shippingPaise        Int
+  totalPaise           Int
+  idempotencyKey       String                @unique
+  shippingName         String
+  shippingPhone        String
+  shippingAddress      String
+  shippingCity         String
+  shippingPincode      String
+  notes                String?
+  createdAt            DateTime              @default(now())
+  updatedAt            DateTime              @updatedAt
+  user                 User                  @relation(fields: [userId], references: [id], onDelete: Cascade)
+  items                OrderItem[]
+  payments             Payment[]
+  reconciliationEvents ReconciliationEvent[]
+}
+
+model OrderItem {
+  id                 String  @id @default(cuid())
+  orderId            String
+  productId          String
+  titleSnapshot      String
+  pricePaiseSnapshot Int
+  quantity           Int
+  order              Order   @relation(fields: [orderId], references: [id], onDelete: Cascade)
+  product            Product @relation(fields: [productId], references: [id])
+}
+
+model Payment {
+  id                   String                @id @default(cuid())
+  orderId              String
+  gateway              String                @default("SIMULATOR")
+  gatewayOrderId       String?               @unique
+  gatewayPaymentId     String?               @unique
+  gatewaySignature     String?
+  status               PaymentStatus         @default(CREATED)
+  amountPaise          Int
+  currency             String                @default("INR")
+  method               String?
+  errorCode            String?
+  errorDescription     String?
+  amountDeducted       Boolean               @default(false)
+  signatureVerified    Boolean               @default(false)
+  webhookVerified      Boolean               @default(false)
+  refundId             String?
+  refundStatus         String?
+  lastCheckedAt        DateTime?
+  metadata             Json?
+  createdAt            DateTime              @default(now())
+  updatedAt            DateTime              @updatedAt
+  order                Order                 @relation(fields: [orderId], references: [id], onDelete: Cascade)
+  reconciliationEvents ReconciliationEvent[]
+}
+
+model WebhookEvent {
+  id             String   @id @default(cuid())
+  eventId        String   @unique
+  eventType      String
+  gateway        String
+  payload        Json
+  signatureValid Boolean  @default(false)
+  processed      Boolean  @default(false)
+  processingNote String?
+  receivedAt     DateTime @default(now())
+}
+
+model SystemLog {
+  id         String      @id @default(cuid())
+  requestId  String
+  severity   LogSeverity @default(INFO)
+  category   LogCategory @default(SYSTEM)
+  message    String
+  userId     String?
+  userEmail  String?
+  orderId    String?
+  paymentId  String?
+  path       String?
+  method     String?
+  statusCode Int?
+  errorCode  String?
+  stack      String?
+  metadata   Json?
+  filePath   String?
+  createdAt  DateTime    @default(now())
+  user       User?       @relation(fields: [userId], references: [id], onDelete: SetNull)
+
+  @@index([category, createdAt])
+  @@index([severity, createdAt])
+  @@index([orderId])
+  @@index([requestId])
+}
+
+model ReconciliationEvent {
+  id             String   @id @default(cuid())
+  orderId        String
+  paymentId      String
+  scenario       String
+  previousStatus String
+  newStatus      String
+  actionTaken    String
+  resolved       Boolean  @default(false)
+  resolvedBy     String?
+  note           String?
+  createdAt      DateTime @default(now())
+  order          Order    @relation(fields: [orderId], references: [id], onDelete: Cascade)
+  payment        Payment  @relation(fields: [paymentId], references: [id], onDelete: Cascade)
+}
