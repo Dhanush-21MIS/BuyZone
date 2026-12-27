@@ -68,22 +68,20 @@ export async function POST(_req, context) {
         else {
             throw new Error("Payment gateway is not configured.");
         }
-        const payment = await prisma.$transaction(async (tx) => {
-            await tx.order.update({
-                where: { id: order.id },
-                data: { status: OrderStatus.PENDING_PAYMENT },
-            });
-            return tx.payment.create({
-                data: {
-                    orderId: order.id,
-                    gateway: gatewayMode,
-                    gatewayOrderId,
-                    status: PaymentStatus.PENDING,
-                    amountPaise: order.totalPaise,
-                    currency: "INR",
-                    metadata: { retry: true, requestId },
-                },
-            });
+        await prisma.order.update({
+            where: { id: order.id },
+            data: { status: OrderStatus.PENDING_PAYMENT },
+        });
+        const payment = await prisma.payment.create({
+            data: {
+                orderId: order.id,
+                gateway: gatewayMode,
+                gatewayOrderId,
+                status: PaymentStatus.PENDING,
+                amountPaise: order.totalPaise,
+                currency: "INR",
+                metadata: { retry: true, requestId },
+            },
         });
         await logEvent({
             requestId,

@@ -5,7 +5,7 @@ import { prisma } from "@/lib/prisma";
 import { getSession, generateIdempotencyKey } from "@/lib/auth";
 import { calculateOrderTotals } from "@/lib/money";
 import { logEvent } from "@/lib/logger";
-import { createSimulatorOrder, getRazorpayClient, isRazorpayConfigured, isSimulatorEnabled, } from "@/lib/razorpay";
+import { createRazorpayOrder, createSimulatorOrder, isRazorpayConfigured, isSimulatorEnabled, } from "@/lib/razorpay";
 import { checkRateLimit, generateOrderNumber, generateRequestId, } from "@/lib/security";
 const createOrderSchema = z.object({
     shippingName: z.string().trim().min(2).max(100),
@@ -112,45 +112,40 @@ export async function POST(req) {
             quantity: item.quantity,
         })));
         const orderNumber = generateOrderNumber();
-        // Create order inside a DB transaction
-        const order = await prisma.$transaction(async (tx) => {
-            const created = await tx.order.create({
-                data: {
-                    orderNumber,
-                    userId: session.userId,
-                    status: OrderStatus.PENDING_PAYMENT,
-                    subtotalPaise: totals.subtotalPaise,
-                    taxPaise: totals.taxPaise,
-                    shippingPaise: totals.shippingPaise,
-                    totalPaise: totals.totalPaise,
-                    idempotencyKey,
-                    shippingName: parsed.data.shippingName,
-                    shippingPhone: parsed.data.shippingPhone,
-                    shippingAddress: parsed.data.shippingAddress,
-                    shippingCity: parsed.data.shippingCity,
-                    shippingPincode: parsed.data.shippingPincode,
-                    notes: parsed.data.notes || null,
-                    items: {
-                        create: cartItems.map((ci) => ({
-                            productId: ci.productId,
-                            titleSnapshot: ci.product.title,
-                            pricePaiseSnapshot: ci.product.pricePaise,
-                            quantity: ci.quantity,
-                        })),
-                    },
+        // Create order directly (D1 does not support Prisma interactive transactions)
+        const order = await prisma.order.create({
+            data: {
+                orderNumber,
+                userId: session.userId,
+                status: OrderStatus.PENDING_PAYMENT,
+                subtotalPaise: totals.subtotalPaise,
+                taxPaise: totals.taxPaise,
+                shippingPaise: totals.shippingPaise,
+                totalPaise: totals.totalPaise,
+                idempotencyKey,
+                shippingName: parsed.data.shippingName,
+                shippingPhone: parsed.data.shippingPhone,
+                shippingAddress: parsed.data.shippingAddress,
+                shippingCity: parsed.data.shippingCity,
+                shippingPincode: parsed.data.shippingPincode,
+                notes: parsed.data.notes || null,
+                items: {
+                    create: cartItems.map((ci) => ({
+                        productId: ci.productId,
+                        titleSnapshot: ci.product.title,
+                        pricePaiseSnapshot: ci.product.pricePaise,
+                        quantity: ci.quantity,
+                    })),
                 },
-                include: { items: true },
-            });
-            return created;
+            },
+            include: { items: true },
         });
-        // Create gateway order (real Razorpay if configured, else Simulator)
+        // Create gateway order (real Razorpay REST fetch if configured, else Simulator)
         let gatewayMode = "SIMULATOR";
         let gatewayOrderId;
         if (isRazorpayConfigured()) {
-            const razorpay = getRazorpayClient();
-            const rpOrder = await razorpay.orders.create({
-                amount: order.totalPaise,
-                currency: "INR",
+            const rpOrder = await createRazorpayOrder({
+                amountPaise: order.totalPaise,
                 receipt: order.orderNumber,
                 notes: {
                     orderId: order.id,

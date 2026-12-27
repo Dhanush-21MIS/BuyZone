@@ -33,34 +33,32 @@ export async function POST(req) {
         }
         const previousStatus = payment.status;
         if (parsed.data.action === "MARK_PAID_RECOVERED") {
-            await prisma.$transaction(async (tx) => {
-                await tx.payment.update({
-                    where: { id: payment.id },
-                    data: {
-                        status: PaymentStatus.CAPTURED,
-                        amountDeducted: true,
-                        signatureVerified: true,
-                        lastCheckedAt: new Date(),
-                    },
-                });
-                await tx.order.update({
-                    where: { id: payment.orderId },
-                    data: { status: OrderStatus.PAID },
-                });
-                await tx.reconciliationEvent.create({
-                    data: {
-                        orderId: payment.orderId,
-                        paymentId: payment.id,
-                        scenario: "MANUAL_RECONCILIATION_RECOVERY",
-                        previousStatus,
-                        newStatus: PaymentStatus.CAPTURED,
-                        actionTaken: "RECOVERED_TO_PAID",
-                        resolved: true,
-                        resolvedBy: session.email,
-                        note: parsed.data.note ||
-                            "Admin verified debit and recovered order to PAID.",
-                    },
-                });
+            await prisma.payment.update({
+                where: { id: payment.id },
+                data: {
+                    status: PaymentStatus.CAPTURED,
+                    amountDeducted: true,
+                    signatureVerified: true,
+                    lastCheckedAt: new Date(),
+                },
+            });
+            await prisma.order.update({
+                where: { id: payment.orderId },
+                data: { status: OrderStatus.PAID },
+            });
+            await prisma.reconciliationEvent.create({
+                data: {
+                    orderId: payment.orderId,
+                    paymentId: payment.id,
+                    scenario: "MANUAL_RECONCILIATION_RECOVERY",
+                    previousStatus,
+                    newStatus: PaymentStatus.CAPTURED,
+                    actionTaken: "RECOVERED_TO_PAID",
+                    resolved: true,
+                    resolvedBy: session.email,
+                    note: parsed.data.note ||
+                        "Admin verified debit and recovered order to PAID.",
+                },
             });
             await logEvent({
                 requestId,
@@ -96,34 +94,32 @@ export async function POST(req) {
             });
             refundId = refund.id;
         }
-        await prisma.$transaction(async (tx) => {
-            await tx.payment.update({
-                where: { id: payment.id },
-                data: {
-                    status: PaymentStatus.REFUNDED,
-                    refundId,
-                    refundStatus: "processed",
-                    lastCheckedAt: new Date(),
-                },
-            });
-            await tx.order.update({
-                where: { id: payment.orderId },
-                data: { status: OrderStatus.REFUNDED },
-            });
-            await tx.reconciliationEvent.create({
-                data: {
-                    orderId: payment.orderId,
-                    paymentId: payment.id,
-                    scenario: "AMOUNT_DEDUCTED_REFUNDED",
-                    previousStatus,
-                    newStatus: PaymentStatus.REFUNDED,
-                    actionTaken: `REFUND_INITIATED (${refundId})`,
-                    resolved: true,
-                    resolvedBy: session.email,
-                    note: parsed.data.note ||
-                        "Refund initiated for unconfirmed/deducted transaction.",
-                },
-            });
+        await prisma.payment.update({
+            where: { id: payment.id },
+            data: {
+                status: PaymentStatus.REFUNDED,
+                refundId,
+                refundStatus: "processed",
+                lastCheckedAt: new Date(),
+            },
+        });
+        await prisma.order.update({
+            where: { id: payment.orderId },
+            data: { status: OrderStatus.REFUNDED },
+        });
+        await prisma.reconciliationEvent.create({
+            data: {
+                orderId: payment.orderId,
+                paymentId: payment.id,
+                scenario: "AMOUNT_DEDUCTED_REFUNDED",
+                previousStatus,
+                newStatus: PaymentStatus.REFUNDED,
+                actionTaken: `REFUND_INITIATED (${refundId})`,
+                resolved: true,
+                resolvedBy: session.email,
+                note: parsed.data.note ||
+                    "Refund initiated for unconfirmed/deducted transaction.",
+            },
         });
         await logEvent({
             requestId,

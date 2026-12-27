@@ -236,33 +236,31 @@ export async function POST(req) {
             if (!isValid) {
                 throw new Error("Internal simulator signature verification failed");
             }
-            await prisma.$transaction(async (tx) => {
-                await tx.payment.update({
-                    where: { id: payment.id },
-                    data: {
-                        gatewayPaymentId: simPaymentId,
-                        gatewaySignature: sig,
-                        status: PaymentStatus.CAPTURED,
-                        method,
-                        amountDeducted: true,
-                        signatureVerified: true,
-                        webhookVerified: true,
-                        lastCheckedAt: new Date(),
-                    },
-                });
-                await tx.order.update({
-                    where: { id: order.id },
-                    data: { status: OrderStatus.PAID },
-                });
-                // Clear user cart & decrement stock safely
-                for (const item of order.items) {
-                    await tx.product.update({
-                        where: { id: item.productId },
-                        data: { stock: { decrement: item.quantity } },
-                    });
-                }
-                await tx.cartItem.deleteMany({ where: { userId: session.userId } });
+            await prisma.payment.update({
+                where: { id: payment.id },
+                data: {
+                    gatewayPaymentId: simPaymentId,
+                    gatewaySignature: sig,
+                    status: PaymentStatus.CAPTURED,
+                    method,
+                    amountDeducted: true,
+                    signatureVerified: true,
+                    webhookVerified: true,
+                    lastCheckedAt: new Date(),
+                },
             });
+            await prisma.order.update({
+                where: { id: order.id },
+                data: { status: OrderStatus.PAID },
+            });
+            // Clear user cart & decrement stock safely
+            for (const item of order.items) {
+                await prisma.product.update({
+                    where: { id: item.productId },
+                    data: { stock: { decrement: item.quantity } },
+                });
+            }
+            await prisma.cartItem.deleteMany({ where: { userId: session.userId } });
             await logEvent({
                 requestId,
                 severity: LogSeverity.INFO,
@@ -319,31 +317,29 @@ export async function POST(req) {
             });
             return NextResponse.json({ error: "Payment signature verification failed.", requestId }, { status: 400 });
         }
-        await prisma.$transaction(async (tx) => {
-            await tx.payment.update({
-                where: { id: payment.id },
-                data: {
-                    gatewayPaymentId: parsed.data.gatewayPaymentId,
-                    gatewaySignature: parsed.data.gatewaySignature,
-                    status: PaymentStatus.CAPTURED,
-                    amountDeducted: true,
-                    signatureVerified: true,
-                    method: parsed.data.method || "RAZORPAY",
-                    lastCheckedAt: new Date(),
-                },
-            });
-            await tx.order.update({
-                where: { id: order.id },
-                data: { status: OrderStatus.PAID },
-            });
-            for (const item of order.items) {
-                await tx.product.update({
-                    where: { id: item.productId },
-                    data: { stock: { decrement: item.quantity } },
-                });
-            }
-            await tx.cartItem.deleteMany({ where: { userId: session.userId } });
+        await prisma.payment.update({
+            where: { id: payment.id },
+            data: {
+                gatewayPaymentId: parsed.data.gatewayPaymentId,
+                gatewaySignature: parsed.data.gatewaySignature,
+                status: PaymentStatus.CAPTURED,
+                amountDeducted: true,
+                signatureVerified: true,
+                method: parsed.data.method || "RAZORPAY",
+                lastCheckedAt: new Date(),
+            },
         });
+        await prisma.order.update({
+            where: { id: order.id },
+            data: { status: OrderStatus.PAID },
+        });
+        for (const item of order.items) {
+            await prisma.product.update({
+                where: { id: item.productId },
+                data: { stock: { decrement: item.quantity } },
+            });
+        }
+        await prisma.cartItem.deleteMany({ where: { userId: session.userId } });
         await logEvent({
             requestId,
             severity: LogSeverity.INFO,
