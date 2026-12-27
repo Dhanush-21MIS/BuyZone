@@ -104,7 +104,7 @@ export async function POST(_req, context) {
             },
             payment,
             gatewayMode,
-            razorpayKeyId: process.env.NEXT_PUBLIC_RAZORPAY_KEY_ID || null,
+            razorpayKeyId: process.env.NEXT_PUBLIC_RAZORPAY_KEY_ID || process.env.RAZORPAY_KEY_ID || null,
         });
     }
     catch (err) {
