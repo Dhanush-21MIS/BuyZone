@@ -3,7 +3,7 @@ import { LogCategory, LogSeverity, OrderStatus, PaymentStatus, } from "@prisma/c
 import { prisma } from "@/lib/prisma";
 import { getSession } from "@/lib/auth";
 import { logEvent } from "@/lib/logger";
-import { createSimulatorOrder, getRazorpayClient, isRazorpayConfigured, isSimulatorEnabled, } from "@/lib/razorpay";
+import { createSimulatorOrder, getRazorpayClient, getRazorpayKeyId, isRazorpayConfigured, isSimulatorEnabled, } from "@/lib/razorpay";
 import { generateRequestId } from "@/lib/security";
 /**
  * Safely creates a fresh payment attempt on an existing FAILED order.
@@ -104,7 +104,7 @@ export async function POST(_req, context) {
             },
             payment,
             gatewayMode,
-            razorpayKeyId: process.env.NEXT_PUBLIC_RAZORPAY_KEY_ID || process.env.RAZORPAY_KEY_ID || null,
+            razorpayKeyId: getRazorpayKeyId() || null,
         });
     }
     catch (err) {

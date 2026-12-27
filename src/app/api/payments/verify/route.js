@@ -5,7 +5,7 @@ import { LogCategory, LogSeverity, OrderStatus, PaymentStatus, } from "@prisma/c
 import { prisma } from "@/lib/prisma";
 import { getSession } from "@/lib/auth";
 import { logEvent } from "@/lib/logger";
-import { createSimulatorSignature, getSimulatorSecret, isRazorpayConfigured, } from "@/lib/razorpay";
+import { createSimulatorSignature, getRazorpayKeySecret, getSimulatorSecret, isRazorpayConfigured, } from "@/lib/razorpay";
 import { generateRequestId, verifyRazorpayPaymentSignature, } from "@/lib/security";
 const verifySchema = z.object({
     orderId: z.string().min(1),
@@ -289,7 +289,7 @@ export async function POST(req) {
             !isRazorpayConfigured()) {
             return NextResponse.json({ error: "Missing Razorpay payment signature fields." }, { status: 400 });
         }
-        const valid = verifyRazorpayPaymentSignature(parsed.data.gatewayOrderId, parsed.data.gatewayPaymentId, parsed.data.gatewaySignature, process.env.RAZORPAY_KEY_SECRET);
+        const valid = verifyRazorpayPaymentSignature(parsed.data.gatewayOrderId, parsed.data.gatewayPaymentId, parsed.data.gatewaySignature, getRazorpayKeySecret());
         if (!valid) {
             await prisma.payment.update({
                 where: { id: payment.id },

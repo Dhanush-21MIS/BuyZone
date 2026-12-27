@@ -5,7 +5,7 @@ import { prisma } from "@/lib/prisma";
 import { getSession, generateIdempotencyKey } from "@/lib/auth";
 import { calculateOrderTotals } from "@/lib/money";
 import { logEvent } from "@/lib/logger";
-import { createRazorpayOrder, createSimulatorOrder, isRazorpayConfigured, isSimulatorEnabled, } from "@/lib/razorpay";
+import { createRazorpayOrder, createSimulatorOrder, getRazorpayKeyId, isRazorpayConfigured, isSimulatorEnabled, } from "@/lib/razorpay";
 import { checkRateLimit, generateOrderNumber, generateRequestId, } from "@/lib/security";
 const createOrderSchema = z.object({
     shippingName: z.string().trim().min(2).max(100),
@@ -90,7 +90,7 @@ export async function POST(req) {
                 order: existingOrder,
                 payment: existingPayment,
                 gatewayMode: existingPayment?.gateway === "RAZORPAY" ? "RAZORPAY" : "SIMULATOR",
-                razorpayKeyId: process.env.NEXT_PUBLIC_RAZORPAY_KEY_ID || process.env.RAZORPAY_KEY_ID || null,
+                razorpayKeyId: getRazorpayKeyId() || null,
                 idempotentReplay: true,
             });
         }
@@ -200,7 +200,7 @@ export async function POST(req) {
             order,
             payment,
             gatewayMode,
-            razorpayKeyId: process.env.NEXT_PUBLIC_RAZORPAY_KEY_ID || null,
+            razorpayKeyId: getRazorpayKeyId() || null,
             requestId,
         }, { status: 201 });
     }

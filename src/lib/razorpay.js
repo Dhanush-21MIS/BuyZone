@@ -1,24 +1,45 @@
 import crypto from "crypto";
+import { getCloudflareContext } from "@opennextjs/cloudflare";
 import { hmacSha256 } from "@/lib/security";
 
+/**
+ * Reads an env var from process.env OR Cloudflare Workers runtime context.
+ */
+export function getEnv(name) {
+  if (process.env[name] && String(process.env[name]).trim().length > 0) {
+    return String(process.env[name]).trim();
+  }
+  try {
+    const ctx = getCloudflareContext();
+    const val = ctx?.env?.[name];
+    if (val && String(val).trim().length > 0) {
+      return String(val).trim();
+    }
+  } catch {
+    // Not running inside Cloudflare Workers runtime
+  }
+  return "";
+}
+
+export function getRazorpayKeyId() {
+  return getEnv("RAZORPAY_KEY_ID") || getEnv("NEXT_PUBLIC_RAZORPAY_KEY_ID");
+}
+
+export function getRazorpayKeySecret() {
+  return getEnv("RAZORPAY_KEY_SECRET");
+}
+
 export function isRazorpayConfigured() {
-  return Boolean(
-    process.env.RAZORPAY_KEY_ID &&
-      process.env.RAZORPAY_KEY_SECRET &&
-      process.env.RAZORPAY_KEY_ID.trim().length > 0 &&
-      process.env.RAZORPAY_KEY_SECRET.trim().length > 0
-  );
+  return Boolean(getRazorpayKeyId() && getRazorpayKeySecret());
 }
 
 export function isSimulatorEnabled() {
-  if (process.env.ENABLE_PAYMENT_SIMULATOR === "false") return false;
+  if (getEnv("ENABLE_PAYMENT_SIMULATOR") === "false") return false;
   return true;
 }
 
 function getRazorpayAuthHeader() {
-  const keyId = process.env.RAZORPAY_KEY_ID?.trim() || "";
-  const keySecret = process.env.RAZORPAY_KEY_SECRET?.trim() || "";
-  const token = btoa(`${keyId}:${keySecret}`);
+  const token = btoa(`${getRazorpayKeyId()}:${getRazorpayKeySecret()}`);
   return `Basic ${token}`;
 }
 
@@ -107,8 +128,8 @@ export function getRazorpayClient() {
 
 export function getSimulatorSecret() {
   return (
-    process.env.RAZORPAY_WEBHOOK_SECRET ||
-    process.env.AUTH_SECRET ||
+    getEnv("RAZORPAY_WEBHOOK_SECRET") ||
+    getEnv("AUTH_SECRET") ||
     "mykart-simulator-secret"
   );
 }
