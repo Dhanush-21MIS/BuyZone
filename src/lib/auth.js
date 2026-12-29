@@ -1,6 +1,6 @@
 import crypto from "crypto";
 import { cookies } from "next/headers";
-import { hmacSha256, timingSafeEqualHex } from "@/lib/security";
+import { hmacSha256, timingSafeEqualHex } from "./security";
 export const SESSION_COOKIE_NAME = "mykart_session";
 const SESSION_MAX_AGE_SECONDS = 60 * 60 * 24 * 7; // 7 days
 function getAuthSecret() {

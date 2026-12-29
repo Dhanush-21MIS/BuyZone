@@ -1,6 +1,6 @@
 import crypto from "crypto";
 import { getCloudflareContext } from "@opennextjs/cloudflare";
-import { hmacSha256 } from "@/lib/security";
+import { hmacSha256 } from "./security";
 
 /**
  * Reads an env var from process.env OR Cloudflare Workers runtime context.
